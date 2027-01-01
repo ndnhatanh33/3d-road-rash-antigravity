@@ -1,5 +1,11 @@
 import * as THREE from 'three';
-import { createRoadTextures, createSkyTexture, createBuildingTexture } from './textures.js';
+import {
+  createRoadTextures,
+  createTerrainTexture,
+  createSkyTexture,
+  createBuildingTexture,
+  createHighwaySignTexture
+} from './textures.js';
 
 export const ROAD_HALF_WIDTH = 7.4;
 const SEG_LENGTH = 16;
@@ -14,8 +20,8 @@ export class RaceWorld {
     this.scene.add(this.group);
 
     this.roadTex = createRoadTextures(trackConfig.theme);
-    this.roadTex.map.repeat.set(1, 1);
-    this.roadTex.roughnessMap.repeat.set(1, 1);
+    this.terrainTex = createTerrainTexture(trackConfig.theme);
+    this.skyTex = createSkyTexture(trackConfig.skyTop, trackConfig.skyMid, trackConfig.skyHorizon);
 
     this.segments = [];
     this.finishArch = null;
@@ -30,9 +36,8 @@ export class RaceWorld {
     this._buildFinishArch();
   }
 
-  // Analytical smooth curves & rolling hills
   getRoadX(z) {
-    const d = -z; // forward is -z
+    const d = -z;
     if (d < 120) return 0;
     const t = d - 120;
     if (this.track.theme === 'coastal') {
@@ -59,33 +64,31 @@ export class RaceWorld {
   }
 
   _buildSkyAndLighting() {
-    this.scene.fog = new THREE.FogExp2(this.track.fogColor, 0.0034);
+    this.scene.fog = new THREE.FogExp2(this.track.fogColor, 0.0028);
 
-    const skyTex = createSkyTexture(this.track.skyTop, this.track.skyMid, this.track.skyHorizon);
-    const skyGeo = new THREE.SphereGeometry(520, 32, 24);
-    const skyMat = new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false });
+    const skyGeo = new THREE.SphereGeometry(540, 36, 24);
+    const skyMat = new THREE.MeshBasicMaterial({ map: this.skyTex, side: THREE.BackSide, fog: false });
     this.skyDome = new THREE.Mesh(skyGeo, skyMat);
     this.group.add(this.skyDome);
 
-    // Glowing Sun / Moon disc on the horizon
-    const sunColor = this.track.theme === 'neon' ? 0x38bdf8 : 0xfde047;
+    const sunColor = this.track.theme === 'neon' ? 0x38bdf8 : 0xfef08a;
     this.sunMesh = new THREE.Mesh(
-      new THREE.CircleGeometry(38, 32),
+      new THREE.CircleGeometry(36, 36),
       new THREE.MeshBasicMaterial({ color: sunColor, fog: false })
     );
     this.group.add(this.sunMesh);
 
-    const hemi = new THREE.HemisphereLight(this.track.sunColor, this.track.ambientColor, 1.15);
+    const hemi = new THREE.HemisphereLight(this.track.sunColor, this.track.ambientColor, 1.0);
     this.group.add(hemi);
 
-    const dirLight = new THREE.DirectionalLight(this.track.sunColor, 2.2);
+    const dirLight = new THREE.DirectionalLight(this.track.sunColor, 2.4);
     dirLight.position.set(45, 70, -60);
     dirLight.castShadow = true;
     dirLight.shadow.mapSize.width = 1024;
     dirLight.shadow.mapSize.height = 1024;
     dirLight.shadow.camera.near = 5;
-    dirLight.shadow.camera.far = 220;
-    const d = 32;
+    dirLight.shadow.camera.far = 200;
+    const d = 30;
     dirLight.shadow.camera.left = -d;
     dirLight.shadow.camera.right = d;
     dirLight.shadow.camera.top = d;
@@ -97,16 +100,16 @@ export class RaceWorld {
 
   _buildGroundAndWater() {
     const floorColor =
-      this.track.theme === 'coastal' ? 0x164e63 : this.track.theme === 'neon' ? 0x050811 : 0x451a03;
-    const floorGeo = new THREE.PlaneGeometry(1200, 1200);
+      this.track.theme === 'coastal' ? 0x0e4f66 : this.track.theme === 'neon' ? 0x050811 : 0x5c2810;
+    const floorGeo = new THREE.PlaneGeometry(1400, 1400);
     floorGeo.rotateX(-Math.PI / 2);
     const floorMat = new THREE.MeshStandardMaterial({
       color: floorColor,
-      roughness: this.track.hasOcean ? 0.18 : 0.9,
-      metalness: this.track.hasOcean ? 0.65 : 0.05
+      roughness: this.track.hasOcean ? 0.14 : 0.9,
+      metalness: this.track.hasOcean ? 0.72 : 0.05
     });
     this.waterMesh = new THREE.Mesh(floorGeo, floorMat);
-    this.waterMesh.position.y = -8;
+    this.waterMesh.position.y = -6.5;
     this.group.add(this.waterMesh);
   }
 
@@ -114,26 +117,35 @@ export class RaceWorld {
     const roadMat = new THREE.MeshStandardMaterial({
       map: this.roadTex.map,
       roughnessMap: this.roadTex.roughnessMap,
-      roughness: this.track.theme === 'neon' ? 0.42 : 0.68,
-      metalness: 0.12
+      normalMap: this.roadTex.normalMap,
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      roughness: this.track.theme === 'neon' ? 0.36 : 0.62,
+      metalness: 0.16,
+      envMapIntensity: 1.25
+    });
+
+    const shoulderMat = new THREE.MeshStandardMaterial({
+      map: this.terrainTex,
+      roughness: 0.92,
+      metalness: 0.02
     });
 
     const railMat = new THREE.MeshStandardMaterial({
-      color: 0x94a3b8,
-      metalness: 0.8,
-      roughness: 0.3
+      color: 0xcbd5e1,
+      metalness: 0.85,
+      roughness: 0.25
     });
 
     const postMat = new THREE.MeshStandardMaterial({
       color: 0x334155,
-      metalness: 0.6,
-      roughness: 0.4
+      metalness: 0.65,
+      roughness: 0.38
     });
 
     const lampGlowMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       emissive: this.track.theme === 'neon' ? 0x38bdf8 : 0xfef08a,
-      emissiveIntensity: 3.0
+      emissiveIntensity: 3.2
     });
 
     const buildingTex = createBuildingTexture(this.track.theme === 'neon' ? '#22d3ee' : '#fb923c');
@@ -141,42 +153,67 @@ export class RaceWorld {
       map: buildingTex,
       emissiveMap: buildingTex,
       emissive: 0xffffff,
-      emissiveIntensity: this.track.theme === 'neon' ? 0.9 : 0.4,
-      roughness: 0.4
+      emissiveIntensity: this.track.theme === 'neon' ? 0.95 : 0.45,
+      roughness: 0.35
+    });
+
+    const signLabel =
+      this.track.theme === 'coastal'
+        ? 'PACIFIC COAST HWY 1'
+        : this.track.theme === 'neon'
+        ? 'METROPOLIS EXPRESSWAY'
+        : 'RED ROCK CANYON 66';
+    const signMat = new THREE.MeshStandardMaterial({
+      map: createHighwaySignTexture(signLabel),
+      emissive: 0xffffff,
+      emissiveIntensity: 0.22,
+      roughness: 0.35
     });
 
     const rockMat = new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.92 });
     const trunkMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.9 });
-    const leafMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.7 });
+    const leafMat = new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.65 });
 
     for (let i = 0; i < VISIBLE_SEGS + BACK_SEGS; i++) {
       const segGroup = new THREE.Group();
 
-      // Road quad mesh (we will update its vertices per segment!)
+      // Road mesh
       const roadGeo = new THREE.PlaneGeometry(ROAD_HALF_WIDTH * 2, SEG_LENGTH, 4, 4);
       roadGeo.rotateX(-Math.PI / 2);
       const roadMesh = new THREE.Mesh(roadGeo, roadMat);
       roadMesh.receiveShadow = true;
       segGroup.add(roadMesh);
 
-      // Guardrails left & right
-      const railL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.34, SEG_LENGTH + 0.4), railMat);
+      // Left & Right Ground Shoulders / Embankments (26m wide each side)
+      const shGeoL = new THREE.PlaneGeometry(26, SEG_LENGTH, 2, 4);
+      shGeoL.rotateX(-Math.PI / 2);
+      const shoulderL = new THREE.Mesh(shGeoL, shoulderMat);
+      shoulderL.receiveShadow = true;
+
+      const shGeoR = new THREE.PlaneGeometry(26, SEG_LENGTH, 2, 4);
+      shGeoR.rotateX(-Math.PI / 2);
+      const shoulderR = new THREE.Mesh(shGeoR, shoulderMat);
+      shoulderR.receiveShadow = true;
+      segGroup.add(shoulderL, shoulderR);
+
+      // Guardrails
+      const railL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.36, SEG_LENGTH + 0.4), railMat);
       const railR = railL.clone();
       segGroup.add(railL, railR);
 
-      // Streetlamp every 2 segments
+      // Streetlamps
       const hasLamp = i % 2 === 0;
       let lampL = null;
       let lampR = null;
       if (hasLamp) {
         const makeLamp = (side) => {
           const lg = new THREE.Group();
-          const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 6.2, 8), postMat);
-          pole.position.y = 3.1;
-          const arm = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.1, 0.1), postMat);
-          arm.position.set(-side * 0.85, 6.1, 0);
-          const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.1, 0.28), lampGlowMat);
-          bulb.position.set(-side * 1.5, 6.02, 0);
+          const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 6.4, 8), postMat);
+          pole.position.y = 3.2;
+          const arm = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.1, 0.1), postMat);
+          arm.position.set(-side * 0.95, 6.3, 0);
+          const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.1, 0.3), lampGlowMat);
+          bulb.position.set(-side * 1.65, 6.22, 0);
           lg.add(pole, arm, bulb);
           return lg;
         };
@@ -185,39 +222,60 @@ export class RaceWorld {
         segGroup.add(lampL, lampR);
       }
 
-      // Roadside Scenery
+      // Overhead Highway Gantry every 9 segments
+      let gantry = null;
+      if (i % 9 === 4) {
+        gantry = new THREE.Group();
+        for (const side of [-1, 1]) {
+          const p = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 7.6, 10), postMat);
+          p.position.set(side * (ROAD_HALF_WIDTH + 1.2), 3.8, 0);
+          gantry.add(p);
+        }
+        const beam = new THREE.Mesh(new THREE.BoxGeometry(ROAD_HALF_WIDTH * 2 + 2.8, 0.35, 0.35), postMat);
+        beam.position.y = 7.5;
+        const signBoard = new THREE.Mesh(new THREE.BoxGeometry(7.2, 1.8, 0.16), signMat);
+        signBoard.position.set(0, 7.2, 0.25);
+        gantry.add(beam, signBoard);
+        segGroup.add(gantry);
+      }
+
+      // Scenery Props
       const props = [];
       if (this.track.theme === 'neon') {
         for (const side of [-1, 1]) {
-          const h = 24 + Math.random() * 44;
-          const w = 10 + Math.random() * 10;
+          const h = 28 + Math.random() * 48;
+          const w = 11 + Math.random() * 10;
           const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, 14), buildingMat);
-          b.userData = { side, baseOffset: 16 + Math.random() * 14, yOffset: h / 2 - 4 };
+          b.userData = { side, baseOffset: 17 + Math.random() * 14, yOffset: h / 2 - 4 };
           segGroup.add(b);
           props.push(b);
         }
       } else if (this.track.theme === 'coastal') {
         const palmSide = i % 2 === 0 ? -1 : 1;
         const palm = new THREE.Group();
-        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.28, 7, 10), trunkMat);
-        trunk.position.y = 3.5;
-        trunk.rotation.z = palmSide * -0.14;
-        palm.add(trunk);
-        for (let f = 0; f < 6; f++) {
-          const frond = new THREE.Mesh(new THREE.ConeGeometry(0.65, 3.2, 6), leafMat);
-          frond.position.set(palmSide * 0.5, 6.9, 0);
-          frond.rotation.z = Math.PI * 0.42;
-          frond.rotation.y = (f * Math.PI * 2) / 6;
+        for (let k = 0; k < 5; k++) {
+          const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.24 - k * 0.025, 0.28 - k * 0.025, 1.6, 8), trunkMat);
+          seg.position.set(palmSide * (k * 0.18), 0.8 + k * 1.45, 0);
+          seg.rotation.z = palmSide * -0.1;
+          palm.add(seg);
+        }
+        for (let f = 0; f < 7; f++) {
+          const frond = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.06, 3.1), leafMat);
+          frond.position.set(palmSide * 0.72, 7.3, 0);
+          frond.rotation.y = (f * Math.PI * 2) / 7;
+          frond.rotation.x = 0.42;
           palm.add(frond);
         }
-        palm.userData = { side: palmSide, baseOffset: 10.5, yOffset: 0 };
+        palm.userData = { side: palmSide, baseOffset: 10.8, yOffset: 0 };
         segGroup.add(palm);
         props.push(palm);
       } else {
-        // Canyon mesas
         for (const side of [-1, 1]) {
-          const h = 14 + Math.random() * 26;
-          const mesa = new THREE.Mesh(new THREE.CylinderGeometry(6 + Math.random() * 5, 11 + Math.random() * 6, h, 7), rockMat);
+          const h = 16 + Math.random() * 28;
+          const mesa = new THREE.Mesh(
+            new THREE.CylinderGeometry(5 + Math.random() * 5, 12 + Math.random() * 6, h, 8),
+            rockMat
+          );
           mesa.userData = { side, baseOffset: 22 + Math.random() * 14, yOffset: h / 2 - 3 };
           segGroup.add(mesa);
           props.push(mesa);
@@ -225,17 +283,28 @@ export class RaceWorld {
       }
 
       this.group.add(segGroup);
-      this.segments.push({ segGroup, roadMesh, railL, railR, lampL, lampR, props });
+      this.segments.push({
+        segGroup,
+        roadMesh,
+        shoulderL,
+        shoulderR,
+        railL,
+        railR,
+        lampL,
+        lampR,
+        gantry,
+        props
+      });
     }
   }
 
   _buildFinishArch() {
     const arch = new THREE.Group();
-    const pillarMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.7, roughness: 0.3 });
+    const pillarMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.75, roughness: 0.28 });
     const glowMat = new THREE.MeshStandardMaterial({
       color: 0xfacc15,
       emissive: 0xf59e0b,
-      emissiveIntensity: 2.2
+      emissiveIntensity: 2.5
     });
 
     for (const side of [-1, 1]) {
@@ -260,10 +329,9 @@ export class RaceWorld {
   }
 
   update(playerZ) {
-    // Keep sky, sun, water, and directional shadow centered around player
     this.skyDome.position.set(this.getRoadX(playerZ), 0, playerZ);
-    this.waterMesh.position.set(this.getRoadX(playerZ), -10, playerZ - 150);
-    this.sunMesh.position.set(this.getRoadX(playerZ) + 35, 48, playerZ - 380);
+    this.waterMesh.position.set(this.getRoadX(playerZ), -8.5, playerZ - 150);
+    this.sunMesh.position.set(this.getRoadX(playerZ) + 35, 48, playerZ - 390);
     this.sunMesh.lookAt(this.getRoadX(playerZ), 4, playerZ);
 
     this.dirLight.position.set(this.getRoadX(playerZ) + 30, 55, playerZ - 30);
@@ -280,20 +348,38 @@ export class RaceWorld {
       const zMid = (zStart + zEnd) * 0.5;
 
       const seg = this.segments[i];
-      // Deform road vertices smoothly along getRoadX / getRoadY
+
+      // Update road vertices
       const pos = seg.roadMesh.geometry.attributes.position;
       for (let v = 0; v < pos.count; v++) {
-        // PlaneGeometry after rotateX(-PI/2) has local x in [-W/2, W/2], local z in [-SEG/2, SEG/2]
         const localX = ((v % 5) / 4 - 0.5) * (ROAD_HALF_WIDTH * 2);
         const row = Math.floor(v / 5);
-        const fracZ = row / 4; // 0 to 1
+        const fracZ = row / 4;
         const worldZ = THREE.MathUtils.lerp(zStart, zEnd, fracZ);
-        const cx = this.getRoadX(worldZ);
-        const cy = this.getRoadY(worldZ);
-        pos.setXYZ(v, cx + localX, cy, worldZ);
+        pos.setXYZ(v, this.getRoadX(worldZ) + localX, this.getRoadY(worldZ), worldZ);
       }
       pos.needsUpdate = true;
       seg.roadMesh.geometry.computeVertexNormals();
+
+      // Update left & right shoulders seamlessly
+      const updateShoulder = (mesh, side) => {
+        const sPos = mesh.geometry.attributes.position;
+        for (let v = 0; v < sPos.count; v++) {
+          const col = v % 3;
+          const row = Math.floor(v / 3);
+          const fracZ = row / 4;
+          const worldZ = THREE.MathUtils.lerp(zStart, zEnd, fracZ);
+          const innerX = side * ROAD_HALF_WIDTH;
+          const outerX = side * (ROAD_HALF_WIDTH + 26);
+          const localX = THREE.MathUtils.lerp(side < 0 ? outerX : innerX, side < 0 ? innerX : outerX, col / 2);
+          const dropY = col === (side < 0 ? 0 : 2) ? -1.4 : -0.04;
+          sPos.setXYZ(v, this.getRoadX(worldZ) + localX, this.getRoadY(worldZ) + dropY, worldZ);
+        }
+        sPos.needsUpdate = true;
+        mesh.geometry.computeVertexNormals();
+      };
+      updateShoulder(seg.shoulderL, -1);
+      updateShoulder(seg.shoulderR, 1);
 
       const xMid = this.getRoadX(zMid);
       const yMid = this.getRoadY(zMid);
@@ -311,6 +397,11 @@ export class RaceWorld {
         seg.lampR.rotation.y = yaw;
       }
 
+      if (seg.gantry) {
+        seg.gantry.position.set(xMid, yMid, zMid);
+        seg.gantry.rotation.y = yaw;
+      }
+
       for (const p of seg.props) {
         p.position.set(xMid + p.userData.side * p.userData.baseOffset, yMid + p.userData.yOffset, zMid);
         p.rotation.y = yaw;
@@ -322,5 +413,8 @@ export class RaceWorld {
     this.scene.remove(this.group);
     this.roadTex.map.dispose();
     this.roadTex.roughnessMap.dispose();
+    this.roadTex.normalMap.dispose();
+    this.terrainTex.dispose();
+    this.skyTex.dispose();
   }
 }
