@@ -30,10 +30,8 @@ const els = {
   threatLeft: document.getElementById('threat-left'),
   threatRight: document.getElementById('threat-right'),
   threatRear: document.getElementById('threat-rear'),
+  rivalMarkers: document.getElementById('rival-markers'),
   mobileControls: document.getElementById('mobile-controls'),
-  steerZone: document.getElementById('steer-zone'),
-  steerRing: document.getElementById('steer-ring'),
-  steerKnob: document.getElementById('steer-knob'),
   pauseModal: document.getElementById('pause-modal'),
   resultsModal: document.getElementById('results-modal'),
   resTitle: document.getElementById('res-title'),
@@ -85,12 +83,25 @@ function handleHudUpdate(data) {
   els.threatLeft.classList.toggle('active', !!data.threatLeft);
   els.threatRight.classList.toggle('active', !!data.threatRight);
   els.threatRear.classList.toggle('active', !!data.threatRear);
+
+  if (data.rivalMarkers) {
+    let html = '';
+    for (const m of data.rivalMarkers) {
+      html += `<div class="rival-marker" style="left:${m.x.toFixed(1)}px;top:${m.y.toFixed(1)}px;">`;
+      if (m.windingUp) html += `<span class="rival-windup">⚠️ ĐỠ NGAY!</span>`;
+      html += `<span class="rival-name">${m.name}</span>`;
+      html += `<div class="rival-hp-bg"><div class="rival-hp-fill" style="width:${Math.round(m.hpPct * 100)}%"></div></div>`;
+      html += `</div>`;
+    }
+    els.rivalMarkers.innerHTML = html;
+  }
 }
 
 function handleRaceEnd({ rank, time, takedowns, track }) {
   els.raceHud.classList.add('hidden');
   els.mobileControls.classList.add('hidden');
   els.speedLines.classList.remove('active');
+  els.rivalMarkers.innerHTML = '';
 
   const rankMult = rank === 1 ? 1 : rank === 2 ? 0.65 : rank === 3 ? 0.42 : 0.2;
   const raceReward = Math.round(track.prize1st * rankMult);
@@ -308,6 +319,7 @@ function returnToGarage() {
   els.raceHud.classList.add('hidden');
   els.mobileControls.classList.add('hidden');
   els.speedLines.classList.remove('active');
+  els.rivalMarkers.innerHTML = '';
   els.garageUi.classList.remove('hidden');
   engine.showGarage(saveState);
   renderGarageTab();
@@ -395,53 +407,63 @@ window.addEventListener('keyup', (e) => {
 });
 
 // ================= MOBILE TOUCH CONTROLS =================
-let steerOriginX = 0;
-let steerTouchId = null;
-
-els.steerZone.addEventListener('pointerdown', (e) => {
-  steerTouchId = e.pointerId;
-  steerOriginX = e.clientX;
-  els.steerRing.style.display = 'block';
-  els.steerRing.style.left = `${e.clientX}px`;
-  els.steerRing.style.top = `${e.clientY}px`;
-  els.steerKnob.style.transform = 'translate(-50%, -50%)';
-  els.steerZone.setPointerCapture(e.pointerId);
-});
-
-els.steerZone.addEventListener('pointermove', (e) => {
-  if (e.pointerId !== steerTouchId) return;
-  const dx = e.clientX - steerOriginX;
-  const maxR = 46;
-  const clamped = Math.max(-maxR, Math.min(maxR, dx));
-  engine.input.steer = clamped / maxR;
-  els.steerKnob.style.transform = `translate(calc(-50% + ${clamped}px), -50%)`;
-});
-
-function endSteer(e) {
-  if (e.pointerId !== steerTouchId) return;
-  steerTouchId = null;
-  engine.input.steer = 0;
-  els.steerRing.style.display = 'none';
+let steerLeftHeld = false;
+let steerRightHeld = false;
+function syncTouchSteer() {
+  engine.input.steer = (steerRightHeld ? 1 : 0) - (steerLeftHeld ? 1 : 0);
 }
-els.steerZone.addEventListener('pointerup', endSteer);
-els.steerZone.addEventListener('pointercancel', endSteer);
+
+const touchLeft = document.getElementById('touch-left');
+const touchRight = document.getElementById('touch-right');
+
+touchLeft.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  steerLeftHeld = true;
+  touchLeft.classList.add('pressed');
+  syncTouchSteer();
+});
+const releaseLeft = () => {
+  steerLeftHeld = false;
+  touchLeft.classList.remove('pressed');
+  syncTouchSteer();
+};
+touchLeft.addEventListener('pointerup', releaseLeft);
+touchLeft.addEventListener('pointercancel', releaseLeft);
+touchLeft.addEventListener('pointerleave', releaseLeft);
+
+touchRight.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  steerRightHeld = true;
+  touchRight.classList.add('pressed');
+  syncTouchSteer();
+});
+const releaseRight = () => {
+  steerRightHeld = false;
+  touchRight.classList.remove('pressed');
+  syncTouchSteer();
+};
+touchRight.addEventListener('pointerup', releaseRight);
+touchRight.addEventListener('pointercancel', releaseRight);
+touchRight.addEventListener('pointerleave', releaseRight);
 
 document.getElementById('touch-strike').addEventListener('pointerdown', (e) => {
   e.preventDefault();
   engine.triggerAttack('auto', 'strike');
+});
+document.getElementById('touch-kick').addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  engine.triggerAttack('auto', 'kick');
 });
 document.getElementById('touch-parry').addEventListener('pointerdown', (e) => {
   e.preventDefault();
   engine.triggerParry();
 });
 
-const touchBrake = document.getElementById('touch-brake');
-touchBrake.addEventListener('pointerdown', () => { engine.input.brake = true; });
-touchBrake.addEventListener('pointerup', () => { engine.input.brake = false; });
-touchBrake.addEventListener('pointercancel', () => { engine.input.brake = false; });
-
 const touchNitro = document.getElementById('touch-nitro');
-touchNitro.addEventListener('pointerdown', () => { engine.input.nitro = true; });
+touchNitro.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  engine.input.nitro = true;
+});
 touchNitro.addEventListener('pointerup', () => { engine.input.nitro = false; });
 touchNitro.addEventListener('pointercancel', () => { engine.input.nitro = false; });
 

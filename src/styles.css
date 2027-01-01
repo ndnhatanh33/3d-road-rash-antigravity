@@ -53,17 +53,75 @@ button {
   min-inline-size: var(--target-size);
 }
 
-/* Speed Lines Overlay */
+/* Speed Lines & Gritty Filmic Vignette */
+#gritty-vignette {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at center, transparent 58%, rgba(12, 8, 5, 0.55) 100%);
+  z-index: 2;
+}
 #speed-lines {
   position: fixed;
   inset: 0;
   pointer-events: none;
   opacity: 0;
   transition: opacity 0.2s ease;
-  background: radial-gradient(circle at center, transparent 48%, rgba(56, 189, 248, 0.16) 82%, rgba(255, 255, 255, 0.22) 100%);
+  background: radial-gradient(circle at center, transparent 48%, rgba(251, 146, 60, 0.14) 82%, rgba(255, 255, 255, 0.22) 100%);
+  z-index: 3;
 }
 #speed-lines.active {
   opacity: 1;
+}
+
+/* Floating Rival Health Bars */
+#rival-markers {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 10;
+}
+.rival-marker {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  white-space: nowrap;
+}
+.rival-name {
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #f8fafc;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
+}
+.rival-hp-bg {
+  width: 54px;
+  height: 5px;
+  background: rgba(0, 0, 0, 0.75);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 99px;
+  overflow: hidden;
+}
+.rival-hp-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #ef4444, #f59e0b);
+}
+.rival-windup {
+  font-size: 0.68rem;
+  font-weight: 900;
+  color: #fef08a;
+  background: rgba(220, 38, 38, 0.92);
+  padding: 1px 6px;
+  border-radius: 99px;
+  animation: pulseWarn 0.25s infinite alternate;
+}
+@keyframes pulseWarn {
+  from { transform: scale(1); }
+  to { transform: scale(1.12); }
 }
 
 /* Garage / Main Menu Overlay */
@@ -506,34 +564,33 @@ button {
   pointer-events: none;
   z-index: 15;
 }
-.steer-zone {
+.steer-pad {
   position: fixed;
-  left: 0;
-  bottom: 0;
-  width: 48%;
-  height: 55%;
+  left: max(14px, env(safe-area-inset-left));
+  bottom: max(96px, calc(env(safe-area-inset-bottom) + 88px));
+  display: flex;
+  gap: 12px;
   pointer-events: auto;
 }
-.steer-ring {
-  position: absolute;
-  width: 96px;
-  height: 96px;
-  border-radius: 50%;
-  border: 2px solid rgba(56, 189, 248, 0.45);
-  background: rgba(15, 23, 42, 0.35);
-  transform: translate(-50%, -50%);
-  pointer-events: none;
-  display: none;
+.steer-btn {
+  width: 72px;
+  height: 72px;
+  border-radius: 20px;
+  background: rgba(15, 23, 42, 0.7);
+  border: 2px solid rgba(148, 163, 184, 0.42);
+  backdrop-filter: blur(8px);
+  color: #f8fafc;
+  font-size: 1.5rem;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
 }
-.steer-knob {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  background: rgba(56, 189, 248, 0.85);
-  transform: translate(-50%, -50%);
+.steer-btn:active, .steer-btn.pressed {
+  transform: scale(0.93);
+  border-color: var(--accent-cyan);
+  background: rgba(34, 211, 238, 0.28);
 }
 
 .action-pad {

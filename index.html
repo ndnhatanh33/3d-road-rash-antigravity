@@ -9,7 +9,9 @@
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
+  <div id="gritty-vignette"></div>
   <div id="speed-lines"></div>
+  <div id="rival-markers"></div>
 
   <!-- 3D GARAGE / MAIN MENU -->
   <div id="garage-ui">
@@ -99,15 +101,14 @@
 
   <!-- MOBILE TOUCH CONTROLS -->
   <div id="mobile-controls" class="hidden">
-    <div id="steer-zone" class="steer-zone">
-      <div id="steer-ring" class="steer-ring">
-        <div id="steer-knob" class="steer-knob"></div>
-      </div>
+    <div class="steer-pad">
+      <button id="touch-left" class="steer-btn" aria-label="Rẽ trái">◀</button>
+      <button id="touch-right" class="steer-btn" aria-label="Rẽ phải">▶</button>
     </div>
     <div class="action-pad">
-      <button id="touch-parry" class="touch-btn parry">🛡️<span>ĐỠ / CƯỚP</span></button>
+      <button id="touch-parry" class="touch-btn parry">🛡️<span>ĐỠ/CƯỚP</span></button>
       <button id="touch-strike" class="touch-btn strike">💥<span>ĐÁNH</span></button>
-      <button id="touch-brake" class="touch-btn brake">🛑<span>PHANH</span></button>
+      <button id="touch-kick" class="touch-btn parry" style="border-color:#f97316;">🦶<span>ĐÁ VĂNG</span></button>
       <button id="touch-nitro" class="touch-btn nitro">⚡<span>NITRO</span></button>
     </div>
   </div>
